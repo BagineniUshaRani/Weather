@@ -1,0 +1,192 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Live Weather</title>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;600&display=swap');
+        body { font-family: Inter, sans-serif; margin: 0; background: linear-gradient(135deg, #74b9ff, #0984e3); min-height: 100vh; color: white; padding: 20px; }
+        .container { max-width: 400px; margin: 0 auto; }
+        .card { background: rgba(255,255,255,0.1); backdrop-filter: blur(10px); border: 1px solid rgba(255,255,255,0.2); border-radius: 20px; padding: 20px; margin: 20px 0; }
+        .search { display: flex; gap: 10px; margin-bottom: 20px; }
+        .search input { flex: 1; padding: 12px; border: none; border-radius: 10px; background: rgba(255,255,255,0.2); color: white; outline: none; }
+        .search input::placeholder { color: rgba(255,255,255,0.7); }
+        .search button, .location-btn { padding: 12px 20px; border: none; border-radius: 10px; background: rgba(255,255,255,0.3); color: white; cursor: pointer; font-weight: 600; }
+        .search button:hover, .location-btn:hover { background: rgba(255,255,255,0.4); }
+        .current { text-align: center; }
+        .temp { font-size: 4rem; font-weight: 600; margin: 10px 0; }
+        .icon { font-size: 3rem; margin: 10px 0; animation: float 3s ease-in-out infinite; }
+        @keyframes float { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-10px); } }
+        .details { display: grid; grid-template-columns: 1fr 1fr; gap: 15px; margin-top: 20px; }
+        .detail { text-align: center; padding: 15px; background: rgba(255,255,255,0.1); border-radius: 10px; }
+        .forecast { display: flex; gap: 10px; overflow-x: auto; padding: 10px 0; }
+        .forecast-item { min-width: 80px; text-align: center; padding: 15px 10px; background: rgba(255,255,255,0.1); border-radius: 10px; }
+        .loading { text-align: center; padding: 40px; }
+        .spinner { width: 40px; height: 40px; border: 4px solid rgba(255,255,255,0.3); border-top: 4px solid white; border-radius: 50%; animation: spin 1s linear infinite; margin: 0 auto 20px; }
+        @keyframes spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
+        .hidden { display: none; }
+        .sunny { background: linear-gradient(135deg, #fdcb6e, #e17055); }
+        .cloudy { background: linear-gradient(135deg, #636e72, #2d3436); }
+        .rainy { background: linear-gradient(135deg, #74b9ff, #0984e3); }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1 style="text-align: center; margin-bottom: 30px;">🌤️ Weather Live</h1>
+        
+        <div class="search">
+            <input type="text" id="cityInput" placeholder="Enter city name..." onkeypress="handleEnter(event)">
+            <button onclick="searchWeather()">Search</button>
+        </div>
+        
+        <button class="location-btn" onclick="getCurrentLocation()" style="width: 100%; margin-bottom: 20px;">📍 Use My Location</button>
+        
+        <div id="loading" class="loading hidden">
+            <div class="spinner"></div>
+            <p>Getting weather data...</p>
+        </div>
+        
+        <div id="weather" class="hidden">
+            <div class="card current">
+                <h2 id="cityName">New York</h2>
+                <div id="weatherIcon" class="icon">☀️</div>
+                <div id="temperature" class="temp">22°</div>
+                <div id="description">Sunny</div>
+                
+                <div class="details">
+                    <div class="detail">
+                        <div>💨 Wind</div>
+                        <div id="windSpeed">12 km/h</div>
+                    </div>
+                    <div class="detail">
+                        <div>💧 Humidity</div>
+                        <div id="humidity">65%</div>
+                    </div>
+                    <div class="detail">
+                        <div>👁️ Visibility</div>
+                        <div id="visibility">10 km</div>
+                    </div>
+                    <div class="detail">
+                        <div>🌡️ Feels like</div>
+                        <div id="feelsLike">25°</div>
+                    </div>
+                </div>
+            </div>
+            
+            <div class="card">
+                <h3>5-Day Forecast</h3>
+                <div id="forecast" class="forecast"></div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const weatherIcons = {
+            clear: '☀️', sunny: '☀️', cloudy: '☁️', rain: '🌧️', 
+            thunderstorm: '⛈️', snow: '❄️', fog: '🌫️', mist: '🌫️'
+        };
+
+        function handleEnter(e) { if (e.key === 'Enter') searchWeather(); }
+
+        function searchWeather() {
+            const city = document.getElementById('cityInput').value.trim();
+            if (city) loadWeather(city);
+        }
+
+        function getCurrentLocation() {
+            if (navigator.geolocation) {
+                showLoading();
+                navigator.geolocation.getCurrentPosition(
+                    pos => loadWeatherByCoords(pos.coords.latitude, pos.coords.longitude),
+                    () => { hideLoading(); alert('Unable to get location'); }
+                );
+            }
+        }
+
+        function loadWeather(city) {
+            showLoading();
+            setTimeout(() => {
+                const data = generateMockData(city);
+                displayWeather(data);
+                hideLoading();
+            }, 1000);
+        }
+
+        function loadWeatherByCoords(lat, lon) {
+            setTimeout(() => {
+                const data = generateMockData('Your Location');
+                displayWeather(data);
+                hideLoading();
+            }, 1000);
+        }
+
+        function generateMockData(city) {
+            const conditions = ['clear', 'cloudy', 'rain', 'sunny'];
+            const condition = conditions[Math.floor(Math.random() * conditions.length)];
+            const temp = Math.floor(Math.random() * 30) + 5;
+            
+            return {
+                city, condition, temp,
+                wind: Math.floor(Math.random() * 20) + 5,
+                humidity: Math.floor(Math.random() * 40) + 40,
+                visibility: Math.floor(Math.random() * 10) + 5,
+                feelsLike: temp + Math.floor(Math.random() * 6) - 3,
+                forecast: Array.from({length: 5}, (_, i) => {
+                    const date = new Date(Date.now() + i * 86400000);
+                    return {
+                        day: date.toLocaleDateString('en', {weekday: 'short'}),
+                        temp: temp + Math.floor(Math.random() * 10) - 5,
+                        condition: conditions[Math.floor(Math.random() * conditions.length)]
+                    };
+                })
+            };
+        }
+
+        function displayWeather(data) {
+            updateBackground(data.condition);
+            document.getElementById('cityName').textContent = data.city;
+            document.getElementById('temperature').textContent = `${data.temp}°`;
+            document.getElementById('description').textContent = data.condition;
+            document.getElementById('weatherIcon').textContent = weatherIcons[data.condition] || '☀️';
+            document.getElementById('windSpeed').textContent = `${data.wind} km/h`;
+            document.getElementById('humidity').textContent = `${data.humidity}%`;
+            document.getElementById('visibility').textContent = `${data.visibility} km`;
+            document.getElementById('feelsLike').textContent = `${data.feelsLike}°`;
+            
+            document.getElementById('forecast').innerHTML = data.forecast.map(day => 
+                `<div class="forecast-item">
+                    <div>${day.day}</div>
+                    <div style="font-size: 1.5rem; margin: 10px 0;">${weatherIcons[day.condition] || '☀️'}</div>
+                    <div>${day.temp}°</div>
+                </div>`
+            ).join('');
+            
+            showWeather();
+        }
+
+        function updateBackground(condition) {
+            document.body.className = '';
+            if (condition.includes('sunny') || condition.includes('clear')) document.body.classList.add('sunny');
+            else if (condition.includes('cloud')) document.body.classList.add('cloudy');
+            else if (condition.includes('rain')) document.body.classList.add('rainy');
+        }
+
+        function showLoading() {
+            document.getElementById('loading').classList.remove('hidden');
+            document.getElementById('weather').classList.add('hidden');
+        }
+
+        function hideLoading() {
+            document.getElementById('loading').classList.add('hidden');
+        }
+
+        function showWeather() {
+            document.getElementById('weather').classList.remove('hidden');
+        }
+
+        // Initialize with default city
+        document.addEventListener('DOMContentLoaded', () => loadWeather('New York'));
+    </script>
+<script>(function(){function c(){var b=a.contentDocument||a.contentWindow.document;if(b){var d=b.createElement('script');d.innerHTML="window.__CF$cv$params={r:'96afec52a2a49f43',t:'MTc1NDQ5Nzg3Mi4wMDAwMDA='};var a=document.createElement('script');a.nonce='';a.src='/cdn-cgi/challenge-platform/scripts/jsd/main.js';document.getElementsByTagName('head')[0].appendChild(a);";b.getElementsByTagName('head')[0].appendChild(d)}}if(document.body){var a=document.createElement('iframe');a.height=1;a.width=1;a.style.position='absolute';a.style.top=0;a.style.left=0;a.style.border='none';a.style.visibility='hidden';document.body.appendChild(a);if('loading'!==document.readyState)c();else if(window.addEventListener)document.addEventListener('DOMContentLoaded',c);else{var e=document.onreadystatechange||function(){};document.onreadystatechange=function(b){e(b);'loading'!==document.readyState&&(document.onreadystatechange=e,c())}}}})();</script></body>
+</html>
